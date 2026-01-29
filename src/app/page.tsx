@@ -1,65 +1,127 @@
-import Image from "next/image";
+'use client';
+
+import React, { useState, useEffect } from 'react';
+import { TodoInput } from '@/components/todo-input';
+import { TodoItem } from '@/components/todo-item';
+import { Todo, FilterType } from '@/types/todo';
+import { cn } from '@/lib/utils';
+import { ListTodo } from 'lucide-react';
 
 export default function Home() {
+  const [todos, setTodos] = useState<Todo[]>([]);
+  const [filter, setFilter] = useState<FilterType>('all');
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    const saved = localStorage.getItem('todos');
+    if (saved) {
+      try {
+        setTodos(JSON.parse(saved));
+      } catch (e) {
+        console.error('Failed to load todos', e);
+      }
+    }
+    setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    if (mounted) {
+      localStorage.setItem('todos', JSON.stringify(todos));
+    }
+  }, [todos, mounted]);
+
+  const addTodo = (text: string) => {
+    const newTodo: Todo = {
+      id: crypto.randomUUID(),
+      text,
+      completed: false,
+      createdAt: Date.now(),
+    };
+    setTodos([newTodo, ...todos]);
+  };
+
+  const toggleTodo = (id: string) => {
+    setTodos(todos.map(t => 
+      t.id === id ? { ...t, completed: !t.completed } : t
+    ));
+  };
+
+  const deleteTodo = (id: string) => {
+    setTodos(todos.filter(t => t.id !== id));
+  };
+
+  const filteredTodos = todos.filter(todo => {
+    if (filter === 'active') return !todo.completed;
+    if (filter === 'completed') return todo.completed;
+    return true;
+  });
+
+  const activeCount = todos.filter(t => !t.completed).length;
+
+  if (!mounted) return null;
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <main className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
+      <div className="w-full max-w-md bg-white rounded-2xl shadow-xl overflow-hidden">
+        <div className="p-6 pb-4 border-b border-gray-100">
+          <div className="flex items-center gap-2 mb-6">
+            <div className="p-2 bg-gray-900 rounded-lg text-white">
+              <ListTodo size={24} />
+            </div>
+            <h1 className="text-2xl font-bold text-gray-900">Tasks</h1>
+          </div>
+          
+          <TodoInput onAdd={addTodo} />
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+
+        <div className="p-2 bg-gray-50/50 border-b border-gray-100 flex gap-1 justify-center">
+          {(['all', 'active', 'completed'] as FilterType[]).map((f) => (
+            <button
+              key={f}
+              onClick={() => setFilter(f)}
+              className={cn(
+                "px-4 py-1.5 text-sm font-medium rounded-full transition-colors capitalize",
+                filter === f
+                  ? "bg-gray-900 text-white"
+                  : "text-gray-500 hover:text-gray-700 hover:bg-gray-200/50"
+              )}
+            >
+              {f}
+            </button>
+          ))}
         </div>
-      </main>
-    </div>
+
+        <div className="p-6 min-h-[300px] max-h-[500px] overflow-y-auto">
+          {filteredTodos.length === 0 ? (
+            <div className="h-full flex flex-col items-center justify-center text-gray-400 gap-2 mt-12">
+              <p className="text-sm">No tasks found</p>
+            </div>
+          ) : (
+            <div className="space-y-1">
+              {filteredTodos.map(todo => (
+                <TodoItem
+                  key={todo.id}
+                  todo={todo}
+                  onToggle={toggleTodo}
+                  onDelete={deleteTodo}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="px-6 py-4 bg-gray-50 border-t border-gray-100 text-xs text-gray-500 flex justify-between">
+          <span>{activeCount} active tasks</span>
+          {todos.some(t => t.completed) && (
+             <button 
+               onClick={() => setTodos(todos.filter(t => !t.completed))}
+               className="hover:text-gray-900"
+             >
+               Clear completed
+             </button>
+          )}
+        </div>
+      </div>
+    </main>
   );
 }
